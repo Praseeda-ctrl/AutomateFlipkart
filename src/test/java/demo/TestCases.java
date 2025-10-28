@@ -130,7 +130,7 @@ public class TestCases {
             System.out.println("Title: " + product.get("title"));
             System.out.println("Image URL: " + product.get("image"));
             System.out.println("Reviews: " + product.get("reviews"));
-            System.out.println("---------------------------------------------");
+            System.out.println("--------------------------------------------");
         }
     }
 }
