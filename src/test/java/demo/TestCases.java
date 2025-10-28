@@ -1,6 +1,5 @@
 package demo;
 
-import org.openqa.selenium.By;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeDriverService;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -10,16 +9,16 @@ import org.testng.annotations.AfterTest;
 import org.testng.annotations.BeforeTest;
 import org.testng.annotations.Test;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
-
 
 // import io.github.bonigarcia.wdm.WebDriverManager;
 import demo.wrappers.Wrappers;
 
 public class TestCases {
     ChromeDriver driver;
+    Wrappers wrappers;
 
     /*
      * TODO: Write your tests here with testng @Test annotation. 
@@ -51,6 +50,7 @@ public class TestCases {
         driver = new ChromeDriver(options);
 
         driver.manage().window().maximize();
+        wrappers = new Wrappers(driver);
     }
 
     @AfterTest
@@ -59,5 +59,78 @@ public class TestCases {
         driver.close();
         driver.quit();
 
+    }
+
+    @Test
+    public void testCase01() {
+        // Navigate to Flipkart
+        wrappers.navigateToUrl("https://www.flipkart.com");
+        
+        // Handle login popup if it appears
+        wrappers.handleLoginPopup();
+
+        // Search for Washing Machine
+        wrappers.searchProduct("Washing Machine");
+
+        // Sort by popularity
+        wrappers.sortByPopularity();
+
+        // Count items with rating <= 4 stars
+        int count = wrappers.countProductsByMaxRating(4.0);
+        
+        System.out.println("Number of items with rating <= 4 stars: " + count);
+    }
+        
+    @Test
+    public void testCase02() {
+        // Navigate to Flipkart
+        wrappers.navigateToUrl("https://www.flipkart.com");
+        
+        // Handle login popup if it appears
+        wrappers.handleLoginPopup();
+
+        // Search for iPhone
+        wrappers.searchProduct("iPhone");
+
+        // Get products with more than 17% discount
+        List<Map<String, String>> discountedProducts = wrappers.getProductsWithMinimumDiscount(17);
+        
+        // Print the results
+        System.out.println("\nProducts with more than 17% discount:");
+        System.out.println("=====================================");
+        for (Map<String, String> product : discountedProducts) {
+            System.out.println("Title: " + product.get("title"));
+            System.out.println("Discount: " + product.get("discount"));
+            System.out.println("-------------------------------------");
+        }
+        System.out.println("Total products found: " + discountedProducts.size());
+    }
+
+    @Test
+    public void testCase03() {
+        // Navigate to Flipkart
+        wrappers.navigateToUrl("https://www.flipkart.com");
+        
+        // Handle login popup if it appears
+        wrappers.handleLoginPopup();
+
+        // Search for Coffee Mug
+        wrappers.searchProduct("Coffee Mug");
+
+        // Apply 4★ & above filter
+        wrappers.applyRatingFilter(4);
+
+        // Get top 5 products by review count
+        List<Map<String, String>> topProducts = wrappers.getTopProductsByReviewCount(4, 5);
+        
+        // Print the results
+        System.out.println("\nTop 5 Coffee Mugs with 4★ & above (sorted by review count):");
+        System.out.println("=====================================================");
+        for (Map<String, String> product : topProducts) {
+            System.out.println("Title: " + product.get("title"));
+            System.out.println("Image URL: " + product.get("image"));
+            System.out.println("Reviews: " + product.get("reviews"));
+            System.out.println("---------------------------------------------");
+        }
     }
 }
