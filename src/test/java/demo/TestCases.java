@@ -98,11 +98,6 @@ public class TestCases {
         // Print the results
         System.out.println("\nProducts with more than 17% discount:");
         System.out.println("=====================================");
-        for (Map<String, String> product : discountedProducts) {
-            System.out.println("Title: " + product.get("title"));
-            System.out.println("Discount: " + product.get("discount"));
-            System.out.println("-------------------------------------");
-        }
         System.out.println("Total products found: " + discountedProducts.size());
     }
 
@@ -128,7 +123,7 @@ public class TestCases {
         System.out.println("=====================================================");
         for (Map<String, String> product : topProducts) {
             System.out.println("Title: " + product.get("title"));
-            System.out.println("Image URL: " + product.get("image"));
+            System.out.println("Image URL: " + product.get("imageUrl"));
             System.out.println("Reviews: " + product.get("reviews"));
             System.out.println("--------------------------------------------");
         }

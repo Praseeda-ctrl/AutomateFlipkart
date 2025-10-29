@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -78,7 +79,7 @@ public class Wrappers {
      * @return Count of products with ratings less than or equal to maxRating
      */
     public int countProductsByMaxRating(double maxRating) {
-        List<WebElement> ratingElements = driver.findElements(By.xpath("//div[@class='_3LWZlK']"));
+        List<WebElement> ratingElements = driver.findElements(By.xpath("//div[contains(@class,'XQDdHH')]"));
         
         int count = 0;
         for (WebElement ratingElement : ratingElements) {
@@ -118,34 +119,53 @@ public class Wrappers {
      * @return List of Maps containing product title and discount percentage
      */
     public List<Map<String, String>> getProductsWithMinimumDiscount(double minDiscountPercent) {
-        driver.findElement(By.xpath("//div[@class ='_6i1qKy' and text()='10% or more']")).click();
+        // Click on filter for 10% or more discount
+        driver.findElement(By.xpath("//div[contains(@class,'_6i1qKy') and text()='10% or more']")).click();
 
-        // Wait for product container to be visible
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//*[@id=\"container\"]/div/div[3]/div/div[2]/div[2]/div/div/div")));
-        
+        // Wait for page to load
+        try {
+            Thread.sleep(10000);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        // Wait for product containers to be visible
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//a[contains(@class,'CGtC98')]")));
+
         // Get all product containers
-        List<WebElement> productContainers = driver.findElements(By.xpath("//a[@class = 'CGtC98']"));
+        List<WebElement> productContainers = driver.findElements(By.xpath("//a[contains(@class,'CGtC98')]"));
         List<Map<String, String>> productsInfo = new ArrayList<>();
 
         for (WebElement container : productContainers) {
             try {
-                // Get discount text
-                WebElement discountElement = container.findElement(By.xpath("//div[@class = 'UkUFwK']"));
-                String discountText = discountElement.getText().replaceAll("[^0-9]", ""); // Extract numbers only
-                
-                if (!discountText.isEmpty()) {
-                    int discount = Integer.parseInt(discountText);
-                    
-                    // Check if discount is greater than minimum required
-                    if (discount > minDiscountPercent) {
-                        // Get product title
-                        WebElement titleElement = container.findElement(By.xpath("//div[@class ='KzDlHZ']"));
-                        String title = titleElement.getText();
-                        
-                        Map<String, String> productInfo = new HashMap<>();
-                        productInfo.put("title", title);
-                        productInfo.put("discount", discount + "%");
-                        productsInfo.add(productInfo);
+                // Get discount elements relative to this container
+                List<WebElement> discountElements = container.findElements(By.xpath(".//div[@class='UkUFwK']/span"));
+
+                for (WebElement discountElement : discountElements) {
+                    if (discountElement.isDisplayed()) {
+                        String discountText = discountElement.getText().replaceAll("[^0-9]", ""); // Extract numbers only
+
+                        if (!discountText.isEmpty()) {
+                            int discount = Integer.parseInt(discountText);
+
+                            // Check if discount is greater than minimum required
+                            if (discount > minDiscountPercent) {
+                                // Get title relative to container
+                                WebElement titleElement = container.findElement(By.xpath(".//div[@class='KzDlHZ']"));
+                                if (titleElement != null) {
+                                    String title = titleElement.getText();
+                                    System.out.println("Found title: " + title + " Discount: " + discount + "%");
+
+                                    Map<String, String> productInfo = new HashMap<>();
+                                    productInfo.put("title", title);
+                                    productInfo.put("discount", discount + "%");
+                                    productsInfo.add(productInfo);
+
+                                    // Once we found a valid discount for this product, no need to check more spans
+                                    break;
+                                }
+                            }
+                        }
                     }
                 }
             } catch (Exception e) {
@@ -153,7 +173,7 @@ public class Wrappers {
                 continue;
             }
         }
-        
+
         return productsInfo;
     }
 
@@ -162,124 +182,82 @@ public class Wrappers {
      * @param minStars minimum star rating to apply (4 means 4★ & above)
      */
     public void applyRatingFilter(int minStars) {
-        // Try common text patterns used on Flipkart filters
-        String[] patterns = new String[] {
-            "//div[contains(text('' , '" + minStars + "★ & above'))]",
-            "//div[contains(text(),'" + minStars + "★') ]"
-        };
-
-        for (String xpath : patterns) {
-            try {
-                WebElement el = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(xpath)));
-                if (el != null && el.isDisplayed()) {
-                    el.click();
-                    // wait for results to refresh
-                    try { Thread.sleep(1500); } catch (InterruptedException ie) { }
-                    return;
-                }
-            } catch (Exception e) {
-                // ignore and try next pattern
-            }
+        String ratingXpathString = "//div[@class='_6i1qKy' and contains(text(),'" + minStars + "') and contains(text(),'above')]";
+        System.out.println("Applying rating filter");
+        driver.findElement(By.xpath(ratingXpathString)).click();
+        try { Thread.sleep(5000); } catch (InterruptedException ie) { }
         }
-    }
 
     /**
      * Returns top N products (title, image url, reviews) filtered by a minimum star rating,
      * ordered by number of reviews (descending).
-     * @param minStars minimum star rating (e.g. 4 means 4★ & above)
+     * @param minStars minimum star rating (e.g. 4 means 4* & above)
      * @param topN number of top products to return
      */
     public List<Map<String, String>> getTopProductsByReviewCount(int minStars, int topN) {
-        // wait for results area
+        // Wait for product containers to appear
         try {
-            wait.until(ExpectedConditions.presenceOfElementLocated(By.cssSelector("div._1YokD2._3Mn1Gg")));
+            wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//div[@class='slAVV4']")));
         } catch (Exception e) {
-            // ignore and proceed to collect whatever is present
+            // ignore if not present
         }
 
-        List<WebElement> productContainers = driver.findElements(By.cssSelector("div._1AtVbE.col-12-12"));
+        List<WebElement> productContainers = driver.findElements(By.xpath("//div[@class='slAVV4']"));
         List<Map<String, String>> products = new ArrayList<>();
 
         for (WebElement container : productContainers) {
             try {
-                // rating element inside product card
-                List<WebElement> ratingEls = container.findElements(By.cssSelector(".\\u003c!-- rating --\\u003e div._3LWZlK, div._3LWZlK"));
-                double rating = -1;
-                if (!ratingEls.isEmpty()) {
-                    try {
-                        rating = Double.parseDouble(ratingEls.get(0).getText());
-                    } catch (Exception e) {
-                        rating = -1;
+                // Get rating (relative XPath)
+                WebElement ratingEl = container.findElement(By.xpath(".//div[@class='XQDdHH']"));
+                String ratingText = ratingEl.getText().replaceAll("[^0-9.]", ""); // e.g. "4.5"
+                double rating = ratingText.isEmpty() ? 0 : Double.parseDouble(ratingText);
+
+                if (rating >= minStars) {
+                    // Get number of reviews (RELATIVE XPath)
+                    WebElement reviewsEl = container.findElement(By.xpath(".//span[@class='Wphh3N']"));
+                    String reviewsText = reviewsEl.getText().replaceAll("[^0-9]", "");
+                    int reviews = reviewsText.isEmpty() ? 0 : Integer.parseInt(reviewsText);
+
+                    // Get title (RELATIVE XPath)
+                    WebElement titleEl = container.findElement(By.xpath(".//a[@class='wjcEIp']"));
+                    String title = titleEl.getText();
+
+                    // Get image URL (RELATIVE XPath)
+                    // Wait until the image element is present inside the container
+                    WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+                    WebElement imgEl = wait.until(ExpectedConditions.presenceOfNestedElementLocatedBy(
+                        container, By.xpath(".//img[contains(@class,'DByuf4')]")
+                    ));
+
+                    // Scroll into view to trigger lazy-loading
+                    ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView(true);", imgEl);
+                    Thread.sleep(300); // short pause for JS to update the src
+
+                    // Try to get the image URL
+                    String imgUrl = imgEl.getAttribute("src");
+                    if (imgUrl == null || imgUrl.isEmpty() || imgUrl.startsWith("data:")) {
+                        imgUrl = imgEl.getAttribute("data-src"); // fallback for lazy-loaded images
                     }
-                } else {
-                    // alternative selector
-                    List<WebElement> altRating = container.findElements(By.xpath(".//div[contains(@class,'_3LWZlK')]") );
-                    if (!altRating.isEmpty()) {
-                        try { rating = Double.parseDouble(altRating.get(0).getText()); } catch (Exception e) { rating = -1; }
-                    }
+
+                    Map<String, String> productInfo = new HashMap<>();
+                    productInfo.put("title", title);
+                    productInfo.put("imageUrl", imgUrl);
+                    productInfo.put("reviews", String.valueOf(reviews));
+
+                    products.add(productInfo);
                 }
-
-                if (rating < minStars) continue;
-
-                // title (grid or list)
-                String title = "";
-                List<WebElement> titleEls = container.findElements(By.cssSelector("div._4rR01T"));
-                if (!titleEls.isEmpty()) title = titleEls.get(0).getText();
-                else {
-                    List<WebElement> altTitle = container.findElements(By.cssSelector("a.s1Q9rs"));
-                    if (!altTitle.isEmpty()) title = altTitle.get(0).getText();
-                }
-                if (title == null || title.isEmpty()) continue;
-
-                // image
-                String imageUrl = "";
-                List<WebElement> imgs = container.findElements(By.tagName("img"));
-                if (!imgs.isEmpty()) {
-                    imageUrl = imgs.get(0).getAttribute("src");
-                    if (imageUrl == null || imageUrl.isEmpty()) imageUrl = imgs.get(0).getAttribute("data-src");
-                }
-
-                // reviews count extraction
-                String reviewsDigits = "0";
-                List<WebElement> reviewEls = container.findElements(By.cssSelector("span._2_R_DZ"));
-                if (!reviewEls.isEmpty()) {
-                    String txt = reviewEls.get(0).getText(); // e.g. "12,345 Ratings & 1,234 Reviews"
-                    if (txt.contains("Reviews")) {
-                        int idx = txt.indexOf("Reviews");
-                        String before = txt.substring(0, idx);
-                        if (before.contains("&")) {
-                            String afterAmp = before.substring(before.lastIndexOf("&") + 1);
-                            reviewsDigits = afterAmp.replaceAll("[^0-9]", "");
-                        } else {
-                            reviewsDigits = txt.replaceAll("[^0-9]", "");
-                        }
-                    } else {
-                        reviewsDigits = txt.replaceAll("[^0-9]", "");
-                    }
-                } else {
-                    // fallback selectors
-                    List<WebElement> alt = container.findElements(By.cssSelector("span._13vcmD"));
-                    if (!alt.isEmpty()) reviewsDigits = alt.get(0).getText().replaceAll("[^0-9]", "");
-                }
-
-                int reviews = 0;
-                try { reviews = Integer.parseInt(reviewsDigits.replaceAll(",", "")); } catch (Exception e) { reviews = 0; }
-
-                Map<String, String> product = new HashMap<>();
-                product.put("title", title);
-                product.put("image", imageUrl == null ? "" : imageUrl);
-                product.put("reviews", String.valueOf(reviews));
-                products.add(product);
             } catch (Exception e) {
-                // ignore malformed cards
+                // Skip any product that doesn't match expected structure
                 continue;
             }
         }
 
-        // sort by reviews desc
-        Collections.sort(products, (a, b) -> Integer.parseInt(b.get("reviews")) - Integer.parseInt(a.get("reviews")));
+        // Sort by number of reviews descending
+        products.sort((a, b) -> Integer.parseInt(b.get("reviews")) - Integer.parseInt(a.get("reviews")));
 
-        if (products.size() > topN) return products.subList(0, topN);
-        return products;
+        // Return top N products
+        return products.subList(0, Math.min(topN, products.size()));
     }
+
+
 }
